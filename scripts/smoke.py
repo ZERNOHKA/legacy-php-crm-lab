@@ -29,6 +29,22 @@ class ClientRows(HTMLParser):
             self.in_body = False
 
 
+def check_web_config(code, body):
+    try:
+        health = json.loads(body)
+    except json.JSONDecodeError as error:
+        raise AssertionError(f"HTTP {code} /health: expected JSON, got an invalid response") from error
+    if not isinstance(health, dict):
+        raise AssertionError(f"HTTP {code} /health: expected a JSON object")
+    if health.get("ini") is False:
+        raise AssertionError(f"HTTP {code} /health: CGI did not load php.ini")
+    if health.get("ini") != "/etc/php533/php.ini":
+        raise AssertionError(f"HTTP {code} /health: unexpected php.ini path {health.get('ini')!r}")
+    if health.get("timezone") != "UTC":
+        raise AssertionError(f"HTTP {code} /health: expected date.timezone=UTC, got {health.get('timezone')!r}")
+    return health
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base-url", default="http://127.0.0.1:8080")
@@ -55,10 +71,10 @@ def main():
         print("PASS " + label)
 
     code, _, body = get("/health")
-    health = json.loads(body)
+    health = check_web_config(code, body)
     check(code == 200 and health.get("ok") is True, "HTTP /health and .htaccess rewrite")
     check(health["php"] == "5.3.3" and health["sapi"] == "cgi-fcgi", "PHP 5.3.3 through CGI")
-    check(health["ini"] == "/etc/php533/php.ini" and health["timezone"] == "UTC", "Web PHP loads the intended php.ini")
+    print("PASS CGI loaded " + health["ini"] + " with date.timezone=" + health["timezone"])
     check(health["missing_modules"] == [], "Required web modules are loaded")
     check(health["database"].startswith("5.5.") and health["clients"] == 5, "MariaDB 5.5 and five fictional clients")
 
