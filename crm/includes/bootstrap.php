@@ -36,7 +36,8 @@ function runtime_status()
         'php' => PHP_VERSION,
         'sapi' => PHP_SAPI,
         'ini' => php_ini_loaded_file(),
-        'timezone' => date_default_timezone_get(),
+        // Check the configured value, even if the system timezone happens to be UTC.
+        'timezone' => ini_get('date.timezone'),
         'missing_modules' => array_values(array_diff(required_modules(), get_loaded_extensions()))
     );
 }

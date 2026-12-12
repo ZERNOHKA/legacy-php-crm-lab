@@ -24,6 +24,8 @@ jobs:
         run: |
           docker compose exec -T web php /opt/lab/check-runtime.php
           docker compose exec -T web sh -c 'find /var/www/html /opt/lab -name "*.php" | while IFS= read -r file; do php -l "$file" || exit 1; done'
+      - name: Check that HTTP detects an unreadable php.ini while CLI still works
+        run: python3 scripts/check-missing-ini.py
       - name: Verify HTTP, CGI, database, sessions and filters
         run: python3 scripts/smoke.py
       - name: Install browser checks
